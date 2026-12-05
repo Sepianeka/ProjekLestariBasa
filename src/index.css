@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@import "@fontsource/nunito/400.css";
+@import "@fontsource/nunito/700.css";
+@import "@fontsource/nunito/800.css";
+@theme {
+  --font-sans: "Nunito", system-ui, sans-serif;
+  --color-leaf: #58b947;
+  --color-forest: #2f6735;
+  --color-cream: #fff8ec;
+  --color-sun: #f4c542;
+  --color-ink: #23302a;
+  --color-mint: #e7f9e7;
+}
+body { background: #e9efe6; color: var(--color-ink); }
+.btn3d { box-shadow: 0 4px 0 #2f6735; }
+.btn3d:active { transform: translateY(3px); box-shadow: 0 1px 0 #2f6735; }
