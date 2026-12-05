@@ -31,11 +31,12 @@ export const Logo = () => (
   </div>
 )
 
-export function Field({ label, error, ...p }) {
+export function Field({ label, error, hint, ...p }) {
   return (
     <label className="block">
       <span className="mb-1 block text-xs font-extrabold text-forest">{label}</span>
       <input className={`w-full rounded-2xl border-2 bg-white px-4 py-3 text-sm outline-none focus:border-leaf ${error ? 'border-red-400' : 'border-leaf/30'}`} {...p} />
+      {hint && <span className="mt-1 block text-xs font-normal text-gray-500">{hint}</span>}
       {error && <span className="mt-1 block text-xs font-bold text-red-600">{error}</span>}
     </label>
   )

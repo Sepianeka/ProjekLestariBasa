@@ -138,11 +138,11 @@ export function Daftar() {
       <div className="mt-5 text-center">
         <img src={kanci} alt="Kanci, maskot LestariBasa" className="mx-auto h-24 w-24 rounded-full object-cover" />
         <h1 className="mt-3 text-2xl font-extrabold text-forest">Daftar Akun Baru</h1>
-        <p className="text-sm text-gray-600">Mulai perjalananmu melestarikan bahasa daerah.</p>
+        <p className="text-sm text-gray-600">Selamat datang di LestariBasa! Buat akun untuk memulai perjalanan belajarmu.</p>
       </div>
       <form className="mt-5 space-y-3" onSubmit={submit}>
         <Field label="Nama lengkap" autoComplete="name" value={form.nama} onChange={(event) => setForm({ ...form, nama: event.target.value })} placeholder="Nama yang ingin ditampilkan" minLength={2} required />
-        <Field label="Alamat email" type="email" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="nama@email.com" required />
+        <Field label="Alamat email" type="email" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="nama@gmail.com" hint="Masukkan email aktif, misalnya nama@gmail.com. Email ini digunakan untuk konfirmasi akun." required />
         <Field label="Kata sandi (minimal 8 karakter)" type="password" autoComplete="new-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} minLength={8} required />
         <label className="block text-xs font-extrabold text-forest">Daftar sebagai
           <select value={form.peran} onChange={(event) => setForm({ ...form, peran: event.target.value })} className="mt-1 w-full rounded-2xl border-2 border-leaf/30 bg-white px-4 py-3 text-sm font-normal text-ink">
