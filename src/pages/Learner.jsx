@@ -8,6 +8,37 @@ import kanci from '../assets/kanci.jpg'
 
 const learnerNav = [['/belajar', BookOpen, 'Belajar'], ['/cerita', BookOpenText, 'Cerita'], ['/peringkat', Trophy, 'Peringkat'], ['/profil', UserRound, 'Profil']]
 const storySelect = 'id,judul,asal_daerah,kategori,ringkasan,isi,pesan_moral,ilustrasi_url'
+const LOGIN_ATTEMPT_LIMIT = 3
+const LOGIN_LOCK_DURATION = 15 * 60 * 1000
+const loginAttemptKey = (email) => `lestaribasa:login-attempts:${encodeURIComponent(email.trim().toLowerCase())}`
+
+function readLoginAttempts(email) {
+  const raw = window.localStorage.getItem(loginAttemptKey(email))
+  if (!raw) return { count: 0, lockedUntil: 0 }
+
+  const [countValue, lockedUntilValue] = raw.split(':')
+  const count = Number(countValue)
+  const lockedUntil = Number(lockedUntilValue)
+  if (!Number.isInteger(count) || count < 0 || !Number.isFinite(lockedUntil) || lockedUntil < 0) {
+    throw new Error('Data percobaan masuk tidak valid. Hapus data situs LestariBasa lalu coba lagi.')
+  }
+  if (!lockedUntil || lockedUntil <= Date.now()) return { count: 0, lockedUntil: 0 }
+  return { count, lockedUntil }
+}
+
+function recordLoginFailure(email) {
+  const state = readLoginAttempts(email)
+  if (state.lockedUntil > Date.now()) return state
+  const count = state.count + 1
+  const lockedUntil = count >= LOGIN_ATTEMPT_LIMIT ? Date.now() + LOGIN_LOCK_DURATION : 0
+  window.localStorage.setItem(loginAttemptKey(email), `${count}:${lockedUntil}`)
+  return { count, lockedUntil }
+}
+
+function clearLoginAttempts(email) {
+  window.localStorage.removeItem(loginAttemptKey(email))
+}
+
 const mapStory = (story) => ({
   id: story.id,
   title: story.judul,
@@ -42,6 +73,37 @@ export function Masuk() {
   const [err, setErr] = useState({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [lockedUntil, setLockedUntil] = useState(0)
+  const [clock, setClock] = useState(Date.now())
+
+  useEffect(() => {
+    if (!/^\S+@\S+\.\S+$/.test(f.email)) {
+      setLockedUntil(0)
+      return
+    }
+    try {
+      setLockedUntil(readLoginAttempts(f.email).lockedUntil)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Status percobaan masuk tidak dapat dibaca.')
+    }
+  }, [f.email])
+
+  useEffect(() => {
+    if (!lockedUntil) return undefined
+    const timer = window.setInterval(() => {
+      const currentTime = Date.now()
+      setClock(currentTime)
+      if (currentTime >= lockedUntil) {
+        setLockedUntil(0)
+        setMessage('')
+      }
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [lockedUntil])
+
+  const secondsLeft = Math.max(0, Math.ceil((lockedUntil - clock) / 1000))
+  const isLocked = secondsLeft > 0
+
   const submit = async (event) => {
     event.preventDefault()
     const e = {}
@@ -53,11 +115,34 @@ export function Masuk() {
       setMessage('Supabase belum dikonfigurasi. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di .env.local.')
       return
     }
+    try {
+      const attempts = readLoginAttempts(f.email)
+      if (attempts.lockedUntil > Date.now()) {
+        setLockedUntil(attempts.lockedUntil)
+        setMessage(`Terlalu banyak percobaan gagal. Coba lagi dalam ${Math.ceil((attempts.lockedUntil - Date.now()) / 60000)} menit.`)
+        return
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Status percobaan masuk tidak dapat dibaca.')
+      return
+    }
     setBusy(true)
     setMessage('')
     try {
       const { data, error: loginError } = await supabase.auth.signInWithPassword({ email: f.email.trim(), password: f.pass })
-      if (loginError) throw loginError
+      if (loginError) {
+        if (loginError.status === 400 && loginError.message.toLowerCase().includes('invalid login credentials')) {
+          const attempts = recordLoginFailure(f.email)
+          setLockedUntil(attempts.lockedUntil)
+          setMessage(attempts.lockedUntil
+            ? 'Terlalu banyak percobaan gagal. Masuk dikunci selama 15 menit di browser ini.'
+            : `Email atau kata sandi salah. Sisa percobaan: ${LOGIN_ATTEMPT_LIMIT - attempts.count}.`)
+          return
+        }
+        throw loginError
+      }
+      clearLoginAttempts(f.email)
+      setLockedUntil(0)
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('peran,aktif')
@@ -86,7 +171,8 @@ export function Masuk() {
         <Field label="Alamat Email" type="email" autoComplete="email" value={f.email} error={err.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nama@email.com" required />
         <Field label="Kata Sandi" type="password" autoComplete="current-password" value={f.pass} error={err.pass} onChange={(e) => setF({ ...f, pass: e.target.value })} required />
         {message && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-xs font-bold text-red-700">{message}</p>}
-        <button type="submit" disabled={busy} className="block w-full rounded-2xl bg-leaf px-4 py-3.5 text-center text-sm font-extrabold uppercase tracking-wide text-white disabled:opacity-60">{busy ? 'Memeriksa akun…' : 'Masuk sekarang'}</button>
+        {isLocked && <p role="status" className="rounded-2xl bg-sun/30 p-3 text-xs font-bold text-amber-900">Terlalu banyak percobaan gagal. Coba lagi dalam {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')} menit. Batas ini berlaku di browser ini.</p>}
+        <button type="submit" disabled={busy || isLocked} className="block w-full rounded-2xl bg-leaf px-4 py-3.5 text-center text-sm font-extrabold uppercase tracking-wide text-white disabled:opacity-60">{busy ? 'Memeriksa akun…' : isLocked ? 'Coba lagi nanti' : 'Masuk sekarang'}</button>
       </form>
       <div className="mt-4 space-y-2 text-center text-xs font-bold text-forest">
         <p>Belum punya akun? <Link to="/daftar" className="underline">Daftar di sini</Link></p>
@@ -138,10 +224,10 @@ export function Daftar() {
       <div className="mt-5 text-center">
         <img src={kanci} alt="Kanci, maskot LestariBasa" className="mx-auto h-24 w-24 rounded-full object-cover" />
         <h1 className="mt-3 text-2xl font-extrabold text-forest">Daftar Akun Baru</h1>
-        <p className="text-sm text-gray-600">Selamat datang di LestariBasa! Buat akun untuk memulai perjalanan belajarmu.</p>
+        <p className="text-sm text-gray-600">Baru di LestariBasa? Isi data berikut untuk membuat akun dan mulai belajar.</p>
       </div>
       <form className="mt-5 space-y-3" onSubmit={submit}>
-        <Field label="Nama lengkap" autoComplete="name" value={form.nama} onChange={(event) => setForm({ ...form, nama: event.target.value })} placeholder="Nama yang ingin ditampilkan" minLength={2} required />
+        <Field label="Nama lengkap" autoComplete="name" value={form.nama} onChange={(event) => setForm({ ...form, nama: event.target.value })} minLength={2} required />
         <Field label="Alamat email" type="email" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="nama@gmail.com" hint="Masukkan email aktif, misalnya nama@gmail.com. Email ini digunakan untuk konfirmasi akun." required />
         <Field label="Kata sandi (minimal 8 karakter)" type="password" autoComplete="new-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} minLength={8} required />
         <label className="block text-xs font-extrabold text-forest">Daftar sebagai

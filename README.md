@@ -35,6 +35,8 @@ Jangan menyediakan pilihan admin pada formulir pendaftaran. Role admin hanya dib
 
 ## Deploy ke Vercel
 
-Impor project ini ke Vercel dengan framework Vite. Atur `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di Project Settings → Environment Variables, lalu deploy ulang. Tambahkan domain produksi dan URL callback yang sesuai di Supabase Authentication → URL Configuration. Berkas `vercel.json` menangani fallback untuk route aplikasi.
+Impor repository ke Vercel dengan framework Vite dan pastikan **Root Directory menunjuk ke root repository** (folder yang langsung berisi `package.json`, `src/`, dan `vercel.json`), bukan subfolder `lestaribasa-web/` yang merupakan salinan lama. Build command `npm run build`, output directory `dist`.
+
+Atur `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di Project Settings → Environment Variables untuk Production, lalu redeploy. Tambahkan domain produksi dan URL callback yang sesuai di Supabase Authentication → URL Configuration. Berkas `vercel.json` menangani fallback untuk route aplikasi.
 
 Nilai `VITE_*` tersedia di browser. Supabase Row Level Security membatasi data; jangan menaruh `service_role` atau rahasia server di variabel `VITE_*`.
